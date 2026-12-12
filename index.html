@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESC пианино</title>
+<meta name="claude:search" content="Пианино и конвертер мелодий для стартового звука ESC моторов дрона. Играешь ноты на клавиатуре или мышкой, импортируешь MIDI или аудиофайл, а на выходе получаешь RTTTL-код для вставки в ESC Configurator (Bluejay, AM32). Похоже на старый редактор рингтонов Nokia с клавишами пианино и полосой нот.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef1f4);--mut:light-dark(#5b6470,#9aa4b0);--line:light-dark(#e3e6ea,#262c34);--card:light-dark(#f5f6f8,#161b22);--red:#e6261f;--blue:#0a5cff;--amb:#ffb400;--grn:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+input,select{min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+small,.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:0;max-width:52ch;opacity:.92}
+.metro{height:10px;background:linear-gradient(90deg,var(--red) 0 33%,var(--amb) 33% 66%,var(--grn) 66%)}
+</style>
+<header><div class="wrap"><h1>ESC пианино</h1><p>Сыграй или импортируй мелодию → получи RTTTL для стартового звука моторов в ESC Configurator (Bluejay, AM32).</p></div></header>
+<div class="metro"></div>
+
+<style>
+.main{padding:20px 0 8px;display:grid;gap:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar label{display:flex;gap:6px;align-items:center;font-weight:600;font-size:15px}
+.grp{display:flex;gap:4px;flex-wrap:wrap}
+.grp button{padding:0 12px;min-width:44px}
+#piano{position:relative;height:clamp(170px,30vw,260px);display:flex;user-select:none;-webkit-user-select:none;touch-action:none;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--ink)}
+.w{flex:1;background:#fff;border-right:1px solid #c9ced4;display:flex;align-items:end;justify-content:center;padding-bottom:8px;font-size:13px;color:#555;cursor:pointer}
+.w.down{background:var(--amb)}
+.b{position:absolute;top:0;height:60%;background:#14171b;border-radius:0 0 6px 6px;z-index:2;cursor:pointer;display:flex;align-items:end;justify-content:center;padding-bottom:6px;font-size:11px;color:#8a929c}
+.b.down{background:var(--red);color:#fff}
+.kb{font-size:11px;opacity:.6;display:block;text-align:center}
+#strip{display:flex;flex-wrap:wrap;gap:6px;min-height:56px;padding:10px;border:2px dashed var(--line);border-radius:12px}
+.chip{min-height:36px;padding:0 10px;border-radius:8px;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
+.chip.p{color:var(--mut)}
+.chip.sel{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.chip.play{background:var(--amb);color:#111}
+.chip.over{border-color:var(--red)}
+.out{display:grid;gap:8px;background:var(--card);border-radius:12px;padding:14px;border-left:8px solid var(--red)}
+#rtttl{width:100%;min-height:84px;font:15px/1.4 ui-monospace,Consolas,monospace;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);resize:vertical}
+.stat{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
+.stat b{font-size:20px}
+.warn{color:var(--red);font-weight:600}
+#tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+.trk{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer}
+.trk.act{border-color:var(--tc);box-shadow:inset 6px 0 0 var(--tc)}
+.trk .tn{flex:1;font-weight:800;line-height:1.2}
+.trk .tn small{display:block;font-weight:400}
+.trk button{min-width:44px;padding:0 10px}
+.trk.mute .tn{opacity:.45}
+#all{display:grid;gap:6px}
+#all .ln{display:flex;gap:8px;align-items:center}
+#all code{flex:1;font-size:13px;background:var(--bg);border-radius:8px;padding:6px 8px;border-left:5px solid var(--tc)}
+#all button{min-height:36px;font-size:14px;padding:0 10px}
+</style>
+<section class="wrap main">
+  <div class="bar">
+    <span class="grp" id="durs" aria-label="Длительность"></span>
+    <button id="dot" title="Точка: длительность ×1.5 (клавиша .)">• точка</button>
+    <button id="rest" title="Пауза (пробел)">пауза</button>
+    <span class="grp"><button id="octDn" aria-label="Октава ниже">−</button><span style="align-self:center;font-weight:600;padding:0 6px">окт <span id="octV"></span></span><button id="octUp" aria-label="Октава выше">+</button></span>
+  </div>
+  <div id="piano"></div>
+  <div class="mut">Клавиатура ПК: нижний ряд A W S E D F T G Y H U J K O L P ; — ноты, 1–6 — длительность, «.» — точка, пробел — пауза, Backspace — удалить, ← / → — октава, F1–F4 — выбрать дорожку. Клик по ноте в ленте выделяет её: новые ноты вставляются после неё, а кнопка длительности меняет её.</div>
+  <div id="tracks" aria-label="Дорожки моторов"></div>
+  <div id="strip" aria-label="Лента нот"></div>
+  <div class="bar">
+    <button class="pri" id="play">▶ Дорожка</button>
+    <button class="red" id="playAll">▶▶ Все вместе</button>
+    <button id="stop">■ Стоп</button>
+    <label>Темп <input id="bpm" type="number" min="30" max="400" value="140" style="width:84px"></label>
+    <label>Имя <input id="name" value="dino" style="width:120px"></label>
+    <span class="grp"><button id="trDn" title="Транспонировать на полтона вниз">♭ −1</button><button id="trUp" title="На полтона вверх">♯ +1</button></span>
+    <button id="undo">↶ Отменить</button>
+    <button id="del">Удалить ноту</button>
+    <button id="clear">Сбросить дорожку</button>
+    <button id="clearAll">Сбросить всё</button>
+  </div>
+  <div class="out">
+    <div class="stat"><span>Нот и пауз: <b id="cnt">0</b> / <span id="lim">62</span></span><span>Длина: <b id="len">0</b> c</span><span id="warn" class="warn"></span></div>
+    <textarea id="rtttl" spellcheck="false" aria-label="RTTTL код"></textarea>
+    <div class="bar"><button class="red" id="copy">Скопировать RTTTL</button><button id="fromText">Загрузить из поля ↑</button><button id="trim">Обрезать до лимита</button><label>Лимит <select id="limSel"><option value="62">Bluejay (62)</option><option value="128">Свой (128)</option></select></label><span id="msg" class="mut"></span></div>
+    <div class="mut">Коды всех дорожек: каждый вставляется в свой ESC. В ESC Configurator выключи Options → «Sync Startup Music to Multiple ESC», иначе все моторы сыграют одно и то же.</div>
+    <div id="all"></div>
+  </div>
+</section>
+
+<style>
+.imp{padding:28px 0;display:grid;gap:14px}
+.imp h2{font-size:clamp(26px,3.5vw,34px)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:12px;padding:16px;display:grid;gap:10px;align-content:start;border-top:6px solid var(--blue)}
+.card:nth-child(2){border-top-color:var(--amb)}.card:nth-child(3){border-top-color:var(--grn)}
+.card h3{font-size:21px}
+.card p{margin:0;font-size:15px}
+.card input[type=file]{padding:8px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{display:flex;gap:6px;align-items:center;font-size:15px}
+</style>
+<section class="wrap imp">
+  <h2>Импорт</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>MIDI файл</h3>
+      <p>Лучший способ для известных песен: найди MIDI (например, «название + midi»), загрузи, выбери дорожку с мелодией. Аккорды сводятся к одной верхней ноте.</p>
+      <input type="file" id="midiF" accept=".mid,.midi,audio/midi">
+      <div class="row"><label>Дорожка <select id="midiT" disabled><option>—</option></select></label><button id="midiGo" class="pri" disabled>Конвертировать</button></div>
+      <div class="row"><label>Пропустить долей <input type="number" id="midiSkip" value="0" min="0" style="width:80px"></label></div>
+      <div class="row"><button id="midiSplit" disabled title="Аккорды раскладываются по голосам: верхняя нота на мотор 1, следующая на мотор 2 и т.д.">Аккорды → 4 мотора</button></div>
+    </div>
+    <div class="card">
+      <h3>Аудио / видео (из TikTok)</h3>
+      <p>Скачай звук или видео из TikTok (mp3/mp4/wav) и загрузи. Программа распознаёт высоту тона. Лучше всего работает на чистой мелодии: соло пианино, свист, напев. На треке с битом и вокалом будет каша.</p>
+      <input type="file" id="audF" accept="audio/*,video/*">
+      <div class="row"><label>С секунды <input type="number" id="audS" value="0" min="0" step="0.5" style="width:80px"></label><label>Длина, с <input type="number" id="audL" value="10" min="1" max="30" style="width:70px"></label></div>
+      <div class="row"><label>Чувствит. <input type="range" id="audT" min="1" max="30" value="8"></label><button id="audGo" class="pri" disabled>Распознать</button></div>
+    </div>
+    <div class="card">
+      <h3>Готовые RTTTL</h3>
+      <p>Вставь любой RTTTL (рингтоны Nokia, мелодии из списка ESC Configurator) в поле выше и нажми «Загрузить из поля». Или возьми заготовку:</p>
+      <div class="row" id="presets"></div>
+    </div>
+  </div>
+  <div id="impMsg" class="mut"></div>
+</section>
+
+<style>
+.how{padding:8px 0 40px}
+.how h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:14px}
+.steps{display:grid;gap:10px;counter-reset:s;padding:0;margin:0;list-style:none}
+.steps li{position:relative;padding:4px 0 4px 52px;max-width:75ch}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800}
+</style>
+<section class="wrap how">
+  <h2>Как залить в ESC</h2>
+  <ol class="steps">
+    <li><b>Сними пропеллеры.</b> Подключи полётник по USB и подай питание от батареи.</li>
+    <li>Открой esc-configurator.com в Chrome и нажми «Connect», затем «Read Setup».</li>
+    <li>Нажми «Open Melody Editor», вставь RTTTL в поле мелодии, проверь кнопкой Play и нажми «Accept».</li>
+    <li>«Write Setup» / «Write Melodies» — и после переподключения батареи моторы сыграют мелодию.</li>
+    <li>Для Bluejay держи мелодию в пределах ~62 нот и пауз, иначе хвост обрежется. BLHeli_32 использует свой формат нот в BLHeliSuite32, RTTTL туда напрямую не вставляется.</li>
+  </ol>
+</section>
+
+<script>
+{
+const NM=['c','c#','d','d#','e','f','f#','g','g#','a','a#','b'];
+const DUR=[1,2,4,8,16,32];
+const KEYS=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon'];
+const KL='A W S E D F T G Y H U J K O L P ;'.split(' ');
+const $=id=>document.getElementById(id);
+let notes=[],hist=[],sel=-1,dur=8,dot=false,oct=5,actx=null,playT=[],playing=false;
+let tracks=[[],[],[],[]],cur=0;
+const TC=['#e6261f','#0a5cff','#ffb400','#00a05a'];
+
+const save=()=>{try{localStorage.setItem('escpiano4',JSON.stringify({tracks,cur,bpm:$('bpm').value,name:$('name').value}))}catch(e){}};
+const pushH=h=>{hist.push(h);if(hist.length>200)hist.shift()};
+const snap=()=>pushH({t:cur,s:JSON.stringify(notes)});
+const snapAll=()=>{tracks[cur]=notes;pushH({all:JSON.stringify(tracks)})};
+function switchTo(i){tracks[cur]=notes;cur=i;notes=tracks[i];sel=-1;render()}
+const ac=()=>{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx};
+const fq=n=>440*Math.pow(2,(n-69)/12);
+const nn=n=>NM[n%12]+(Math.floor(n/12)-1);
+function beep(n,t0,len){const a=ac(),o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=fq(n);g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.07,t0+0.005);g.gain.setValueAtTime(0.07,t0+Math.max(0.01,len-0.02));g.gain.exponentialRampToValueAtTime(0.0001,t0+len);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+len+0.02);return o}
+const secs=x=>(240/(+$('bpm').value||120))/x.d*(x.dot?1.5:1);
+
+/* durations bar */
+$('durs').innerHTML=DUR.map((d,i)=>`<button data-d="${d}" title="Клавиша ${i+1}">1/${d}</button>`).join('');
+function setDur(d){if(sel>=0){snap();notes[sel].d=d;render()}else dur=d;paintDur()}
+function paintDur(){const cur=sel>=0?notes[sel]:{d:dur,dot};document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===cur.d));$('dot').classList.toggle('on',!!cur.dot)}
+$('durs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setDur(+b.dataset.d)});
+function toggleDot(){if(sel>=0){snap();notes[sel].dot=!notes[sel].dot;render()}else dot=!dot;paintDur()}
+$('dot').onclick=toggleDot;
+
+/* piano */
+function drawPiano(){
+  const p=$('piano'),whites=[],blacks=[];let wi=0;
+  for(let s=0;s<17;s++){const n=(oct+1)*12+s,isB=[1,3,6,8,10].includes(s%12);(isB?blacks:whites).push({n,s,wi:isB?wi:wi++})}
+  const W=whites.length;
+  p.innerHTML=whites.map(k=>`<div class="w" data-n="${k.n}"><span>${nn(k.n).toUpperCase()}<span class="kb">${KL[k.s]}</span></span></div>`).join('')+
+    blacks.map(k=>`<div class="b" data-n="${k.n}" style="left:calc(${k.wi/W*100}% - ${100/W*0.32}%);width:${100/W*0.64}%">${KL[k.s]}</div>`).join('');
+  $('octV').textContent=oct;
+}
+function press(n){const el=document.querySelector(`#piano [data-n="${n}"]`);if(el){el.classList.add('down');setTimeout(()=>el.classList.remove('down'),160)}beep(n,ac().currentTime,Math.min(0.5,secs({d:dur,dot})));add({n,d:dur,dot})}
+function add(x){snap();if(sel>=0){notes.splice(sel+1,0,x);sel++}else notes.push(x);render()}
+$('piano').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-n]');if(k){e.preventDefault();press(+k.dataset.n)}});
+$('rest').onclick=()=>add({n:null,d:dur,dot});
+$('octDn').onclick=()=>{oct=Math.max(4,oct-1);drawPiano()};
+$('octUp').onclick=()=>{oct=Math.min(6,oct+1);drawPiano()};
+
+/* strip & output */
+function lim(){return +$('limSel').value}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tname=i=>(($('name').value||'melody').replace(/[:,]/g,'').slice(0,16)||'melody')+'_m'+(i+1);
+function render(){
+  tracks[cur]=notes;
+  if(sel>=notes.length)sel=notes.length-1;
+  const L=lim();
+  $('tracks').innerHTML=tracks.map((t,i)=>`<div class="trk${i===cur?' act':''}" data-t="${i}" style="--tc:${TC[i]}"><span class="tn">Мотор ${i+1}<small>${t.length} нот · ${t.reduce((s,x)=>s+secs(x),0).toFixed(1)} c${t.length>L?' · много!':''}</small></span><button data-a="play" title="Играть дорожку ${i+1}" aria-label="Играть дорожку ${i+1}">▶</button><button data-a="clr" title="Сбросить дорожку ${i+1}" aria-label="Сбросить дорожку ${i+1}">✕</button></div>`).join('');
+  $('all').innerHTML=tracks.map((t,i)=>t.length?`<div class="ln" style="--tc:${TC[i]}"><code>${esc(toRtttl(t,tname(i)))}</code><button data-c="${i}">Копировать</button></div>`:'').join('')||'<span class="mut">Пока пусто.</span>';
+  $('strip').innerHTML=notes.length?notes.map((x,i)=>`<button class="chip${x.n==null?' p':''}${i===sel?' sel':''}${i>=L?' over':''}" data-i="${i}">${x.n==null?'пауза':nn(x.n)} <small>1/${x.d}${x.dot?'.':''}</small></button>`).join(''):'<span class="mut">Нажимай клавиши пианино — ноты появятся здесь.</span>';
+  $('rtttl').value=toRtttl(notes,tname(cur));
+  $('cnt').textContent=notes.length;$('lim').textContent=L;
+  $('len').textContent=notes.reduce((s,x)=>s+secs(x),0).toFixed(1);
+  const out=notes.filter(x=>x.n!=null&&(x.n<60||x.n>107)).length;
+  $('warn').textContent=(notes.length>L?`Больше лимита на ${notes.length-L} — ESC обрежет хвост. `:'')+(out?`${out} нот вне октав 4–7 будут сдвинуты.`:'');
+  paintDur();save();
+}
+$('strip').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;sel=sel===i?-1:i;const x=notes[i];if(sel>=0&&x.n!=null)beep(x.n,ac().currentTime,Math.min(.4,secs(x)));render()});
+$('del').onclick=delNote;
+function delNote(){if(!notes.length)return;snap();if(sel>=0){notes.splice(sel,1);sel--}else notes.pop();render()}
+$('undo').onclick=()=>{const h=hist.pop();if(!h)return;tracks[cur]=notes;
+  if(h.all){tracks=JSON.parse(h.all);notes=tracks[cur]}else{cur=h.t;tracks[cur]=JSON.parse(h.s);notes=tracks[cur]}
+  sel=-1;render()};
+$('clear').onclick=()=>clearTrack(cur);
+function clearTrack(i){tracks[cur]=notes;if(!tracks[i].length)return;pushH({t:i,s:JSON.stringify(tracks[i])});
+  tracks[i]=[];if(i===cur){notes=tracks[i];sel=-1}render();flash('msg',`Мотор ${i+1} сброшен.`)}
+$('clearAll').onclick=()=>{if(!tracks.some((t,i)=>(i===cur?notes:t).length))return;snapAll();tracks=[[],[],[],[]];notes=tracks[cur];sel=-1;render();flash('msg','Все дорожки сброшены. «Отменить» вернёт их.')};
+$('tracks').addEventListener('click',e=>{const tr=e.target.closest('.trk');if(!tr)return;const i=+tr.dataset.t,b=e.target.closest('button');
+  if(b&&b.dataset.a==='play'){playSet([i]);return}
+  if(b&&b.dataset.a==='clr'){clearTrack(i);return}
+  if(i!==cur)switchTo(i)});
+$('all').addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b)return;const t=b.previousElementSibling.textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent='✓ Скопировано';setTimeout(()=>b.textContent='Копировать',1500)}catch(err){const r=document.createRange();r.selectNodeContents(b.previousElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r);flash('msg','Выделено — нажми Ctrl+C')}});
+$('trim').onclick=()=>{if(notes.length>lim()){snap();notes=notes.slice(0,lim());render()}};
+$('limSel').onchange=render;
+$('bpm').oninput=render;$('name').oninput=render;
+const tr=k=>{snap();notes.forEach(x=>{if(x.n!=null)x.n+=k});render()};
+$('trDn').onclick=()=>tr(-1);$('trUp').onclick=()=>tr(1);
+
+function clampN(n){while(n<60)n+=12;while(n>107)n-=12;return n}
+function mode(arr,def){const m={};let best=def,c=0;arr.forEach(v=>{m[v]=(m[v]||0)+1;if(m[v]>c){c=m[v];best=v}});return best}
+function toRtttl(arr,nm){
+  const bpm=Math.round(+$('bpm').value||120);
+  const ns=arr.map(x=>({...x,n:x.n==null?null:clampN(x.n)}));
+  const dd=mode(ns.map(x=>x.d),8),oo=mode(ns.filter(x=>x.n!=null).map(x=>Math.floor(x.n/12)-1),5);
+  const body=ns.map(x=>{const d=x.d!==dd?x.d:'';if(x.n==null)return d+'p'+(x.dot?'.':'');const o=Math.floor(x.n/12)-1;return d+NM[x.n%12]+(x.dot?'.':'')+(o!==oo?o:'')}).join(',');
+  return `${nm}:d=${dd},o=${oo},b=${bpm}:${body}`;
+}
+function parseRtttl(s){
+  const parts=s.trim().split(':');if(parts.length<2)throw new Error('Нужен формат имя:d=..,o=..,b=..:ноты');
+  const body=parts.pop(),cfg=parts.length>1?parts.pop():parts.pop(),name=parts.join(':')||'melody';
+  let d=4,o=6,b=63;
+  cfg.split(',').forEach(kv=>{const [k,v]=kv.trim().toLowerCase().split('=');if(k==='d')d=+v;if(k==='o')o=+v;if(k==='b')b=+v});
+  const res=[];
+  body.split(',').forEach(t=>{t=t.trim().toLowerCase();if(!t)return;const m=t.match(/^(\d{1,2})?([a-hp])(#?)(\.?)(\d)?(\.?)$/);if(!m)throw new Error('Не понял ноту: '+t);
+    const du=m[1]?+m[1]:d,dt=!!(m[4]||m[6]);let l=m[2]==='h'?'b':m[2];
+    if(l==='p'){res.push({n:null,d:DUR.includes(du)?du:8,dot:dt});return}
+    const oc=m[5]?+m[5]:o;res.push({n:(oc+1)*12+NM.indexOf(l+m[3]),d:DUR.includes(du)?du:8,dot:dt})});
+  return {name:name.trim(),bpm:b,notes:res};
+}
+function loadText(s,from){try{const r=parseRtttl(s);snap();notes=r.notes;sel=-1;$('bpm').value=r.bpm;if(!tracks.some((t,i)=>i!==cur&&t.length))$('name').value=r.name.replace(/_m\d$/,'');render();flash(from,`Загружено в мотор ${cur+1}: ${r.notes.length} нот`)}catch(e){flash(from,e.message)}}
+$('fromText').onclick=()=>loadText($('rtttl').value,'msg');
+function flash(id,t){$(id).textContent=t;clearTimeout(flash[id]);flash[id]=setTimeout(()=>$(id).textContent='',5000)}
+$('copy').onclick=async()=>{const t=$('rtttl').value;try{await navigator.clipboard.writeText(t);flash('msg','Скопировано ✓')}catch(e){$('rtttl').select();flash('msg','Выделено — нажми Ctrl+C')}};
+
+/* playback */
+function stop(){playT.forEach(clearTimeout);playT=[];playing=false;document.querySelectorAll('.chip.play').forEach(c=>c.classList.remove('play'));if(actx){actx.close();actx=null}}
+$('stop').onclick=stop;
+function playSet(ids){stop();tracks[cur]=notes;const a=ac(),t0=a.currentTime+0.05;let maxMs=50;playing=true;
+  ids.forEach(ti=>{let t=t0,ms=50;tracks[ti].forEach((x,i)=>{const l=secs(x);if(x.n!=null)beep(clampN(x.n),t,Math.max(0.03,l*0.92));
+    if(ti===cur)playT.push(setTimeout(()=>{document.querySelectorAll('.chip.play').forEach(c=>c.classList.remove('play'));const c=document.querySelector(`.chip[data-i="${i}"]`);if(c)c.classList.add('play')},ms));t+=l;ms+=l*1000});maxMs=Math.max(maxMs,ms)});
+  playT.push(setTimeout(()=>{document.querySelectorAll('.chip.play').forEach(c=>c.classList.remove('play'));playing=false},maxMs))}
+$('play').onclick=()=>playSet([cur]);
+$('playAll').onclick=()=>playSet([0,1,2,3]);
+
+/* keyboard */
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  const k=KEYS.indexOf(e.code);
+  if(k>=0){e.preventDefault();press((oct+1)*12+k);return}
+  const dg=e.code.match(/^Digit([1-6])$/);if(dg){setDur(DUR[+dg[1]-1]);return}
+  if(e.code==='Period'||e.code==='NumpadDecimal'){toggleDot();return}
+  if(e.code==='Space'){e.preventDefault();add({n:null,d:dur,dot});return}
+  if(e.code==='Backspace'||e.code==='Delete'){e.preventDefault();delNote();return}
+  if(e.code==='KeyZ'||e.code==='ArrowLeft'){e.preventDefault();oct=Math.max(4,oct-1);drawPiano()}
+  if(e.code==='KeyX'||e.code==='ArrowRight'){e.preventDefault();oct=Math.min(6,oct+1);drawPiano()}
+  const fk=e.code.match(/^F([1-4])$/);if(fk){e.preventDefault();switchTo(+fk[1]-1)}
+  if(e.code==='Escape'){sel=-1;render()}
+});
+
+/* quantize: q = length in quarter notes */
+const CAND=[];DUR.forEach(d=>[false,true].forEach(dt=>{if(!(dt&&d===32))CAND.push({d,dot:dt,q:4/d*(dt?1.5:1)})}));
+function quant(q,n,out){
+  if(q<0.125*0.6)return;
+  while(q>6.3){out.push({n,d:1,dot:true});q-=6;n=n}
+  let best=CAND[0],bd=1e9;CAND.forEach(c=>{const dd=Math.abs(Math.log(q/c.q));if(dd<bd){bd=dd;best=c}});
+  out.push({n,d:best.d,dot:best.dot});
+}
+function fitOct(arr){const ns=arr.filter(x=>x.n!=null).map(x=>x.n).sort((a,b)=>a-b);if(!ns.length)return arr;const med=ns[ns.length>>1];let sh=0;while(med+sh<72)sh+=12;while(med+sh>=84)sh-=12;return arr.map(x=>x.n==null?x:{...x,n:clampN(x.n+sh)})}
+function commit(arr,bpm,label){
+  while(arr.length&&arr[0].n==null)arr.shift();
+  while(arr.length&&arr[arr.length-1].n==null)arr.pop();
+  if(!arr.length){flash('impMsg','Ничего не найдено — попробуй другой участок или дорожку.');return}
+  snap();notes=fitOct(arr);sel=-1;if(bpm)$('bpm').value=Math.round(bpm);render();
+  flash('impMsg',`${label}: ${notes.length} нот и пауз.`+(notes.length>lim()?' Больше лимита — удали лишнее или нажми «Обрезать до лимита».':''));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* MIDI */
+let midi=null;
+function parseMidi(buf){
+  const v=new DataView(buf);let p=0;
+  const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(v.getUint8(p++));return s};
+  const vlq=()=>{let x=0,b;do{b=v.getUint8(p++);x=(x<<7)|(b&127)}while(b&128);return x};
+  if(str(4)!=='MThd')throw new Error('Это не MIDI файл');
+  const hl=v.getUint32(p);p+=4;const nt=v.getUint16(p+2),div=v.getUint16(p+4);p+=hl;
+  if(div&0x8000)throw new Error('SMPTE-тайминг не поддерживается');
+  let tempo=0;const tracks=[];
+  for(let t=0;t<nt&&p+8<=v.byteLength;){
+    const id=str(4),len=v.getUint32(p);p+=4;const end=Math.min(p+len,v.byteLength);
+    if(id!=='MTrk'){p=end;continue}t++;
+    let tick=0,rs=0,name='';const on={},ns=[];
+    while(p<end){
+      tick+=vlq();let st=v.getUint8(p);
+      if(st<0x80)st=rs;else{p++;if(st<0xF0)rs=st}
+      if(st===0xFF){const ty=v.getUint8(p++),l=vlq();
+        if(ty===0x51&&!tempo)tempo=(v.getUint8(p)<<16)|(v.getUint8(p+1)<<8)|v.getUint8(p+2);
+        if(ty===3){let s='';for(let i=0;i<l;i++)s+=String.fromCharCode(v.getUint8(p+i));name=s}
+        p+=l}
+      else if(st===0xF0||st===0xF7){p+=vlq()}
+      else{const hi=st&0xF0,ch=st&15,a=v.getUint8(p++),b=(hi===0xC0||hi===0xD0)?0:v.getUint8(p++);
+        const key=ch*128+a;
+        if(hi===0x90&&b>0){if(on[key]!=null)ns.push({n:a,s:on[key],e:tick,ch});on[key]=tick}
+        else if(hi===0x80||hi===0x90){if(on[key]!=null){ns.push({n:a,s:on[key],e:tick,ch});delete on[key]}}}
+    }
+    p=end;tracks.push({name,notes:ns.filter(x=>x.ch!==9&&x.e>x.s)});
+  }
+  return {div,bpm:tempo?60e6/tempo:120,tracks};
+}
+$('midiF').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{midi=parseMidi(await f.arrayBuffer());
+    const opts=midi.tracks.map((t,i)=>t.notes.length?`<option value="${i}">${i+1}. ${(t.name||'Дорожка').replace(/[<>&"]/g,'')} (${t.notes.length} нот)</option>`:'').join('');
+    if(!opts)throw new Error('В файле нет нот');
+    $('midiT').innerHTML='<option value="all">Все дорожки</option>'+opts;
+    const best=midi.tracks.reduce((bi,t,i,a)=>t.notes.length>(a[bi]?.notes.length||0)?i:bi,0);
+    $('midiT').value=String(best);$('midiT').disabled=false;$('midiGo').disabled=false;$('midiSplit').disabled=false;
+    flash('impMsg',`MIDI прочитан: ${midi.tracks.length} дорожек, темп ${Math.round(midi.bpm)}.`)}
+  catch(err){flash('impMsg',err.message)}};
+function midiSrc(){const tv=$('midiT').value;
+  let src=(tv==='all'?midi.tracks.flatMap(t=>t.notes):midi.tracks[+tv].notes).slice();
+  const skip=(+$('midiSkip').value||0)*midi.div;src=src.filter(x=>x.s>=skip).map(x=>({...x,s:x.s-skip,e:x.e-skip}));
+  src.sort((a,b)=>a.s-b.s||b.n-a.n);return src}
+function voiceOut(mono){const out=[];let pos=0;
+  mono.forEach((x,i)=>{const nx=mono[i+1];const e=Math.min(x.e,nx?nx.s:x.e);
+    if(x.s-pos>0)quant((x.s-pos)/midi.div,null,out);
+    quant((e-x.s)/midi.div,x.n,out);pos=Math.max(e,x.s)});
+  while(out.length&&out[out.length-1].n==null)out.pop();return out}
+function groups(src){const g=Math.max(1,midi.div/16),gs=[];src.forEach(x=>{const l=gs[gs.length-1];if(l&&Math.abs(x.s-l[0].s)<g)l.push(x);else gs.push([x])});return gs}
+$('midiGo').onclick=()=>{if(!midi)return;
+  const mono=groups(midiSrc()).map(gr=>({...gr[0]}));
+  commit(voiceOut(mono),midi.bpm,'MIDI');
+};
+$('midiSplit').onclick=()=>{if(!midi)return;const gs=groups(midiSrc());
+  const voices=[[],[],[],[]];gs.forEach(gr=>{const uniq=[...new Map(gr.map(x=>[x.n,x])).values()].sort((a,b)=>b.n-a.n);uniq.slice(0,4).forEach((x,i)=>voices[i].push({...x}))});
+  const res=voices.map(v=>voiceOut(v));
+  if(!res[0].length){flash('impMsg','Ничего не найдено.');return}
+  snapAll();
+  const all=res.flat().filter(x=>x.n!=null).map(x=>x.n).sort((a,b)=>a-b);const med=all[all.length>>1];let sh=0;while(med+sh<72)sh+=12;while(med+sh>=84)sh-=12;
+  tracks=res.map(v=>v.map(x=>x.n==null?x:{...x,n:clampN(x.n+sh)}));
+  cur=0;notes=tracks[0];sel=-1;$('bpm').value=Math.round(midi.bpm);render();
+  const used=res.filter(v=>v.length).length;
+  flash('impMsg',`Разложено по ${used} моторам.`+(res.some(v=>v.length>lim())?' Некоторые дорожки длиннее лимита — обрежь их.':''));
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+/* Audio pitch detection (YIN-lite) */
+let audBuf=null;
+$('audF').onchange=async e=>{const f=e.target.files[0];if(!f)return;flash('impMsg','Декодирую…');
+  try{const a=ac();audBuf=await a.decodeAudioData(await f.arrayBuffer());$('audGo').disabled=false;flash('impMsg',`Аудио загружено: ${audBuf.duration.toFixed(1)} с. Выбери участок и нажми «Распознать».`)}
+  catch(err){flash('impMsg','Не удалось прочитать файл. Попробуй mp3 или wav.')}};
+$('audGo').onclick=()=>{if(!audBuf)return;flash('impMsg','Распознаю…');setTimeout(detect,30)};
+function detect(){
+  const sr0=audBuf.sampleRate,k=Math.max(1,Math.round(sr0/22050)),sr=sr0/k;
+  const st=Math.max(0,+$('audS').value||0),ln=Math.min(30,Math.max(1,+$('audL').value||10));
+  const a0=Math.floor(st*sr0),a1=Math.min(audBuf.length,Math.floor((st+ln)*sr0));
+  if(a1-a0<sr0*0.3){flash('impMsg','Участок слишком короткий или за концом файла.');return}
+  const chs=[];for(let c=0;c<audBuf.numberOfChannels;c++)chs.push(audBuf.getChannelData(c));
+  const M=Math.floor((a1-a0)/k),x=new Float32Array(M);
+  for(let i=0;i<M;i++){let s=0;for(let j=0;j<k;j++)for(const ch of chs)s+=ch[a0+i*k+j]||0;x[i]=s/(k*chs.length)}
+  const N=1024,hop=512,minL=Math.floor(sr/1400),maxL=Math.floor(sr/75),W=N-maxL;
+  const fr=[];let maxR=0;const rmsA=[];
+  for(let o=0;o+N<=M;o+=hop){let r=0;for(let i=0;i<N;i++)r+=x[o+i]*x[o+i];r=Math.sqrt(r/N);rmsA.push(r);if(r>maxR)maxR=r}
+  const thr=maxR*(+$('audT').value/100);const d=new Float32Array(maxL+1);
+  rmsA.forEach((r,fi)=>{if(r<thr){fr.push(null);return}const o=fi*hop;
+    for(let t=1;t<=maxL;t++){let s=0;for(let i=0;i<W;i++){const df=x[o+i]-x[o+i+t];s+=df*df}d[t]=s}
+    let run=0,tau=-1;for(let t=1;t<=maxL;t++){run+=d[t];d[t]=run?d[t]*t/run:1}
+    for(let t=minL;t<maxL;t++){if(d[t]<0.15){while(t+1<maxL&&d[t+1]<d[t])t++;tau=t;break}}
+    if(tau<0){fr.push(null);return}
+    const a=d[tau-1],b=d[tau],c=d[tau+1],den=a-2*b+c,tt=den?tau+0.5*(a-c)/den:tau;
+    fr.push(Math.round(69+12*Math.log2(sr/tt/440)))});
+  const sm=fr.map((v,i)=>{const w=fr.slice(Math.max(0,i-2),i+3);const nz=w.filter(q=>q!=null);if(nz.length<3)return null;nz.sort((p,q)=>p-q);return nz[nz.length>>1]});
+  const segs=[];sm.forEach(v=>{const l=segs[segs.length-1];if(l&&l.n===v)l.c++;else segs.push({n:v,c:1})});
+  const minF=3,clean=[];segs.forEach(s=>{const l=clean[clean.length-1];if(s.c<minF&&l){l.c+=s.c}else if(l&&l.n===s.n){l.c+=s.c}else clean.push({...s})});
+  const bpm=+$('bpm').value||120,fs=hop/sr,out=[];
+  clean.forEach(s=>quant(s.c*fs/(60/bpm),s.n,out));
+  const merged=[];out.forEach(xx=>{const l=merged[merged.length-1];if(l&&l.n==null&&xx.n==null)return;merged.push(xx)});
+  commit(merged,0,'Аудио');
+}
+
+/* presets (public-domain tunes) */
+const PRE={
+  'Ода к радости':'ode:d=4,o=5,b=160:e,e,f,g,g,f,e,d,c,c,d,e,e.,8d,2d,e,e,f,g,g,f,e,d,c,c,d,e,d.,8c,2c',
+  'К Элизе (начало)':'elise:d=8,o=5,b=125:e6,d#6,e6,d#6,e6,b,d6,c6,4a,p,c,e,a,4b,p,e,g#,b,4c6,p,e,e6,d#6,e6,d#6,e6,b,d6,c6,4a',
+  'Чирп старта':'chirp:d=16,o=6,b=200:c,e,g,c7,p,8g,4c7',
+  'Тетрис (Коробейники)':'korob:d=8,o=5,b=150:4e6,b,c6,4d6,c6,b,4a,a,c6,4e6,d6,c6,4b.,c6,4d6,4e6,4c6,4a,2a'
+};
+$('presets').innerHTML=Object.keys(PRE).map(k=>`<button data-k="${k}">${k}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){loadText(PRE[b.dataset.k],'impMsg');window.scrollTo({top:0,behavior:'smooth'})}});
+
+/* init */
+drawPiano();
+let restored=false;
+try{const s4=JSON.parse(localStorage.getItem('escpiano4')||'null');
+  if(s4&&Array.isArray(s4.tracks)&&s4.tracks.length===4){tracks=s4.tracks;cur=s4.cur|0;notes=tracks[cur];$('bpm').value=s4.bpm||140;$('name').value=s4.name||'dino';restored=true}
+  else{const s=JSON.parse(localStorage.getItem('escpiano')||'null');if(s&&s.notes&&s.notes.length){tracks[0]=s.notes;notes=tracks[0];$('bpm').value=s.bpm||140;$('name').value=s.name||'dino';restored=true}}}catch(e){}
+if(!restored){const r=parseRtttl(PRE['Ода к радости']);tracks[0]=r.notes;tracks[1]=parseRtttl('b:d=4,o=4,b=160:2c,2g,2c,2g,2c,2g,2c,2g,2c,2g,2c,2g,2c,2g,2g,2c').notes;notes=tracks[0];$('bpm').value=r.bpm;$('name').value='dino'}
+render();
+}
+</script>
+</body>
+</html>
